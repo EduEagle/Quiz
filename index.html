@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AMBAGAN QUIZ</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js for synthesized audio cues -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@800;900&family=JetBrains+Mono:wght@700;800&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    animation: {
+                        'pulse-ring': 'pulseRing 0.55s cubic-bezier(0.22, 1, 0.36, 1)',
+                    },
+                    keyframes: {
+                        pulseRing: {
+                            '0%': { transform: 'scale(1)' },
+                            '40%': { transform: 'scale(1.04)' },
+                            '100%': { transform: 'scale(1)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-950 text-white h-screen w-screen overflow-hidden flex flex-col items-center justify-between py-6 sm:py-8 px-6 select-none">
+
+    <!-- Screen Edge Flash Overlay -->
+    <div id="screenFlash" class="fixed inset-0 pointer-events-none z-50 border-[10px] border-transparent transition-all duration-300 opacity-0"></div>
+
+    <!-- Top Header: Big Bold Title & Mute Toggle -->
+    <header class="w-full max-w-6xl flex items-center justify-between">
+        <div class="w-11"></div> <!-- Spacer for true horizontal centering -->
+        
+        <h1 class="font-sans font-black text-4xl sm:text-6xl lg:text-7xl tracking-wider uppercase text-center text-white drop-shadow-sm">
+            AMBAGAN QUIZ
+        </h1>
+
+        <button id="soundBtn" aria-label="Mute or Unmute" class="w-11 h-11 rounded-2xl bg-slate-900 border border-slate-800 hover:bg-slate-800 text-slate-300 flex items-center justify-center transition-all cursor-pointer">
+            <!-- Sound On -->
+            <svg id="iconSoundOn" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+            </svg>
+            <!-- Sound Off -->
+            <svg id="iconSoundOff" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-slate-500 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                <line x1="23" y1="9" x2="17" y2="15"/>
+                <line x1="17" y1="9" x2="23" y2="15"/>
+            </svg>
+        </button>
+    </header>
+
+    <!-- Center Stage: Huge 30-Second Circular Timer -->
+    <main class="flex-1 flex items-center justify-center w-full">
+        <div id="timerStage" class="relative w-64 h-64 sm:w-80 sm:h-80 lg:w-96 lg:h-96 flex items-center justify-center">
+            <svg class="w-full h-full -rotate-90 transform" viewBox="0 0 260 260">
+                <!-- Background Ring -->
+                <circle
+                    cx="130"
+                    cy="130"
+                    r="116"
+                    fill="transparent"
+                    stroke="currentColor"
+                    stroke-width="12"
+                    class="text-slate-900"
+                />
+                <!-- Progress Ring -->
+                <circle
+                    id="progressRing"
+                    cx="130"
+                    cy="130"
+                    r="116"
+                    fill="transparent"
+                    stroke="currentColor"
+                    stroke-width="12"
+                    stroke-linecap="round"
+                    stroke-dasharray="728.85"
+                    stroke-dashoffset="0"
+                    class="text-blue-500 transition-colors duration-300"
+                />
+            </svg>
+
+            <!-- Center Digits -->
+            <div class="absolute inset-0 flex items-center justify-center">
+                <span id="timeDisplay" class="font-mono font-extrabold text-6xl sm:text-8xl lg:text-[7rem] tracking-tighter text-white transition-colors duration-200">
+                    30.0
+                </span>
+            </div>
+        </div>
+    </main>
+
+    <!-- Bottom Minimalist Controls -->
+    <footer class="w-full max-w-2xl flex items-center justify-center gap-3 sm:gap-4">
+        <!-- Start / Pause -->
+        <button id="startPauseBtn" class="flex-1 py-4 px-6 rounded-2xl font-sans font-extrabold text-base sm:text-lg tracking-wide uppercase bg-blue-600 hover:bg-blue-500 text-white active:scale-[0.98] transition-all flex items-center justify-center gap-2.5 cursor-pointer shadow-lg shadow-blue-600/20">
+            <svg id="playIcon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 fill-current" viewBox="0 0 24 24">
+                <polygon points="5 3 19 12 5 21 5 3"/>
+            </svg>
+            <svg id="pauseIcon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 fill-current hidden" viewBox="0 0 24 24">
+                <rect x="6" y="4" width="4" height="16"/>
+                <rect x="14" y="4" width="4" height="16"/>
+            </svg>
+            <span id="startPauseText">Start</span>
+        </button>
+
+        <!-- Next Turn (Manual Advance) -->
+        <button id="nextTurnBtn" class="flex-1 py-4 px-6 rounded-2xl font-sans font-extrabold text-base sm:text-lg tracking-wide uppercase bg-emerald-600 hover:bg-emerald-500 text-white active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-emerald-600/20">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="5 4 15 12 5 20 5 4"/>
+                <line x1="19" y1="5" x2="19" y2="19"/>
+            </svg>
+            <span>Next Turn</span>
+        </button>
+
+        <!-- Reset -->
+        <button id="resetBtn" aria-label="Reset" class="py-4 px-5 rounded-2xl font-sans font-extrabold text-base sm:text-lg uppercase bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                <path d="M3 3v5h5"/>
+            </svg>
+            <span class="hidden sm:inline">Reset</span>
+        </button>
+    </footer>
+
+    <script>
+        (() => {
+            const TURN_DURATION_MS = 30000;
+            const RING_RADIUS = 116;
+            const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+
+            let timeRemainingMs = TURN_DURATION_MS;
+            let isRunning = false;
+            let isExpired = false;
+            let isMuted = false;
+            let lastFrameTime = null;
+            let animationFrameId = null;
+            let lastWholeSecond = 30;
+
+            const timeDisplay = document.getElementById('timeDisplay');
+            const progressRing = document.getElementById('progressRing');
+            const timerStage = document.getElementById('timerStage');
+            const screenFlash = document.getElementById('screenFlash');
+
+            const startPauseBtn = document.getElementById('startPauseBtn');
+            const startPauseText = document.getElementById('startPauseText');
+            const playIcon = document.getElementById('playIcon');
+            const pauseIcon = document.getElementById('pauseIcon');
+            const nextTurnBtn = document.getElementById('nextTurnBtn');
+            const resetBtn = document.getElementById('resetBtn');
+            const soundBtn = document.getElementById('soundBtn');
+            const iconSoundOn = document.getElementById('iconSoundOn');
+            const iconSoundOff = document.getElementById('iconSoundOff');
+
+            progressRing.style.strokeDasharray = `${RING_CIRCUMFERENCE}`;
+            progressRing.style.strokeDashoffset = '0';
+
+            // --- Audio Synthesis ---
+            let synth = null;
+
+            async function ensureAudioContext() {
+                if (typeof Tone === 'undefined') return;
+                if (Tone.context.state !== 'running') {
+                    await Tone.start();
+                }
+                if (!synth) {
+                    synth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: 'sine' },
+                        envelope: { attack: 0.015, decay: 0.25, sustain: 0.05, release: 0.8 },
+                        volume: -6
+                    }).toDestination();
+                }
+            }
+
+            async function playTurnChime() {
+                if (isMuted) return;
+                try {
+                    await ensureAudioContext();
+                    if (!synth) return;
+                    const now = Tone.now();
+                    synth.triggerAttackRelease('C5', '16n', now);
+                    synth.triggerAttackRelease('G5', '8n', now + 0.1);
+                } catch (e) {}
+            }
+
+            async function playFinalTick() {
+                if (isMuted) return;
+                try {
+                    await ensureAudioContext();
+                    if (!synth) return;
+                    synth.triggerAttackRelease('E4', '32n', Tone.now(), 0.3);
+                } catch (e) {}
+            }
+
+            async function playTimeUpAlert() {
+                if (isMuted) return;
+                try {
+                    await ensureAudioContext();
+                    if (!synth) return;
+                    const now = Tone.now();
+                    synth.triggerAttackRelease(['A4', 'E4'], '8n', now);
+                    synth.triggerAttackRelease(['F4', 'C4'], '4n', now + 0.18);
+                } catch (e) {}
+            }
+
+            // --- Visuals ---
+            function updateColors(secondsLeft) {
+                progressRing.classList.remove('text-blue-500', 'text-amber-400', 'text-rose-500');
+                timeDisplay.classList.remove('text-white', 'text-amber-300', 'text-rose-400');
+
+                if (secondsLeft <= 5) {
+                    progressRing.classList.add('text-rose-500');
+                    timeDisplay.classList.add('text-rose-400');
+                } else if (secondsLeft <= 10) {
+                    progressRing.classList.add('text-amber-400');
+                    timeDisplay.classList.add('text-amber-300');
+                } else {
+                    progressRing.classList.add('text-blue-500');
+                    timeDisplay.classList.add('text-white');
+                }
+            }
+
+            function triggerFlash(borderClass) {
+                timerStage.classList.remove('animate-pulse-ring');
+                void timerStage.offsetWidth;
+                timerStage.classList.add('animate-pulse-ring');
+
+                screenFlash.classList.remove('opacity-0', 'border-transparent', 'border-blue-500/70', 'border-rose-500/80');
+                screenFlash.classList.add('opacity-100', borderClass);
+                setTimeout(() => {
+                    screenFlash.classList.remove('opacity-100', borderClass);
+                    screenFlash.classList.add('opacity-0', 'border-transparent');
+                }, 450);
+            }
+
+            function render() {
+                const clampedMs = Math.max(0, timeRemainingMs);
+                const secondsLeft = clampedMs / 1000;
+                const progressRatio = clampedMs / TURN_DURATION_MS;
+
+                timeDisplay.textContent = secondsLeft.toFixed(1);
+                progressRing.style.strokeDashoffset = RING_CIRCUMFERENCE * (1 - progressRatio);
+                updateColors(secondsLeft);
+            }
+
+            function handleTimeExpired() {
+                isRunning = false;
+                isExpired = true;
+                timeRemainingMs = 0;
+                lastFrameTime = null;
+                if (animationFrameId) cancelAnimationFrame(animationFrameId);
+
+                startPauseText.textContent = 'Start';
+                playIcon.classList.remove('hidden');
+                pauseIcon.classList.add('hidden');
+                startPauseBtn.disabled = true;
+                startPauseBtn.classList.remove('bg-amber-600', 'hover:bg-amber-500', 'bg-blue-600', 'hover:bg-blue-500');
+                startPauseBtn.classList.add('bg-slate-800', 'text-slate-500', 'cursor-not-allowed', 'shadow-none');
+
+                nextTurnBtn.classList.add('ring-4', 'ring-emerald-400/70');
+
+                triggerFlash('border-rose-500/80');
+                playTimeUpAlert();
+                render();
+            }
+
+            function tick(now) {
+                if (!isRunning) return;
+
+                if (lastFrameTime !== null) {
+                    const deltaMs = now - lastFrameTime;
+                    timeRemainingMs -= deltaMs;
+
+                    const currentWholeSecond = Math.ceil(timeRemainingMs / 1000);
+                    if (currentWholeSecond < lastWholeSecond && currentWholeSecond <= 3 && currentWholeSecond >= 1) {
+                        playFinalTick();
+                    }
+                    lastWholeSecond = currentWholeSecond;
+
+                    if (timeRemainingMs <= 0) {
+                        handleTimeExpired();
+                        return;
+                    }
+                }
+
+                lastFrameTime = now;
+                render();
+                animationFrameId = requestAnimationFrame(tick);
+            }
+
+            async function startTimer() {
+                if (isRunning || isExpired) return;
+                await ensureAudioContext();
+                isRunning = true;
+                lastFrameTime = performance.now();
+
+                startPauseText.textContent = 'Pause';
+                playIcon.classList.add('hidden');
+                pauseIcon.classList.remove('hidden');
+                startPauseBtn.classList.remove('bg-blue-600', 'hover:bg-blue-500', 'bg-slate-800', 'text-slate-500');
+                startPauseBtn.classList.add('bg-amber-600', 'hover:bg-amber-500', 'text-white');
+
+                animationFrameId = requestAnimationFrame(tick);
+            }
+
+            function pauseTimer() {
+                if (!isRunning) return;
+                isRunning = false;
+                lastFrameTime = null;
+                if (animationFrameId) cancelAnimationFrame(animationFrameId);
+
+                startPauseText.textContent = 'Start';
+                playIcon.classList.remove('hidden');
+                pauseIcon.classList.add('hidden');
+                startPauseBtn.classList.remove('bg-amber-600', 'hover:bg-amber-500');
+                startPauseBtn.classList.add('bg-blue-600', 'hover:bg-blue-500');
+                render();
+            }
+
+            function toggleStartPause() {
+                if (isExpired) return;
+                isRunning ? pauseTimer() : startTimer();
+            }
+
+            async function handleNextTurn() {
+                if (animationFrameId) cancelAnimationFrame(animationFrameId);
+                isRunning = false;
+                isExpired = false;
+                timeRemainingMs = TURN_DURATION_MS;
+                lastWholeSecond = 30;
+
+                startPauseBtn.disabled = false;
+                startPauseBtn.classList.remove('bg-slate-800', 'text-slate-500', 'cursor-not-allowed', 'shadow-none');
+                nextTurnBtn.classList.remove('ring-4', 'ring-emerald-400/70');
+
+                triggerFlash('border-blue-500/70');
+                playTurnChime();
+                await startTimer();
+                render();
+            }
+
+            function resetTimer() {
+                if (animationFrameId) cancelAnimationFrame(animationFrameId);
+                isRunning = false;
+                isExpired = false;
+                lastFrameTime = null;
+                timeRemainingMs = TURN_DURATION_MS;
+                lastWholeSecond = 30;
+
+                startPauseBtn.disabled = false;
+                startPauseBtn.classList.remove('bg-amber-600', 'hover:bg-amber-500', 'bg-slate-800', 'text-slate-500', 'cursor-not-allowed', 'shadow-none');
+                startPauseBtn.classList.add('bg-blue-600', 'hover:bg-blue-500', 'text-white');
+                nextTurnBtn.classList.remove('ring-4', 'ring-emerald-400/70');
+
+                startPauseText.textContent = 'Start';
+                playIcon.classList.remove('hidden');
+                pauseIcon.classList.add('hidden');
+                render();
+            }
+
+            function toggleSound() {
+                isMuted = !isMuted;
+                iconSoundOn.classList.toggle('hidden', isMuted);
+                iconSoundOff.classList.toggle('hidden', !isMuted);
+                if (!isMuted) playTurnChime();
+            }
+
+            startPauseBtn.addEventListener('click', toggleStartPause);
+            nextTurnBtn.addEventListener('click', handleNextTurn);
+            resetBtn.addEventListener('click', resetTimer);
+            soundBtn.addEventListener('click', toggleSound);
+
+            document.addEventListener('keydown', (e) => {
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    toggleStartPause();
+                } else if (e.code === 'Enter' || e.code === 'ArrowRight') {
+                    e.preventDefault();
+                    handleNextTurn();
+                } else if (e.key === 'r' || e.key === 'R') {
+                    e.preventDefault();
+                    resetTimer();
+                } else if (e.key === 'm' || e.key === 'M') {
+                    e.preventDefault();
+                    toggleSound();
+                }
+            });
+
+            render();
+        })();
+    </script>
+</body>
+</html>
